@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------
+// Users & Roles
+// ----------------------------------------------------
+
+model User {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  passwordHash String
+  roleId       String
+  role         Role           @relation(fields: [roleId], references: [id])
+  auditLogs    AuditLog[]
+  userNotes    UserNote[]
+  userProgress UserProgress[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model Role {
+  id    String @id @default(uuid())
+  name  String @unique
+  users User[]
+}
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  action        String
+  previousValue Json?
+  newValue      Json?
+  timestamp     DateTime @default(now())
+}
+
+// ----------------------------------------------------
+// Content Management System (CMS)
+// ----------------------------------------------------
+
+enum ContentStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+model ContentRelease {
+  id            String        @id @default(uuid())
+  versionNumber String        @unique
+  status        ContentStatus @default(DRAFT)
+  publishedAt   DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  isDeleted     Boolean       @default(false)
+}
+
+model DictionaryEntry {
+  id              String        @id @default(uuid())
+  copticWord      String
+  arabicMeaning   String
+  englishMeaning  String
+  pronunciation   String?
+  transliteration String?
+  category        String?
+  tags            String[]      @default([])
+  status          ContentStatus @default(DRAFT)
+  publishedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  isDeleted       Boolean       @default(false)
+}
+
+model QuizQuestion {
+  id              String        @id @default(uuid())
+  categoryId      String?       // Could reference a QuizCategory model in the future
+  difficulty      String
+  questionAr      String
+  questionEn      String
+  correctAnswerAr String
+  wrongAnswersAr  String[]
+  explanation     String?
+  status          ContentStatus @default(DRAFT)
+  publishedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  isDeleted       Boolean       @default(false)
+}
+
+model MediaAsset {
+  id          String        @id @default(uuid())
+  type        String        // e.g., 'IMAGE', 'AUDIO', 'PDF', 'VIDEO'
+  url         String
+  tags        String[]      @default([])
+  status      ContentStatus @default(DRAFT)
+  publishedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  isDeleted   Boolean       @default(false)
+}
+
+// ----------------------------------------------------
+// User Data (Optional Cloud Sync)
+// ----------------------------------------------------
+
+model UserNote {
+  id               String   @id @default(uuid())
+  userId           String?  // Optional for anonymous users syncing locally
+  user             User?    @relation(fields: [userId], references: [id])
+  contentReference String   // e.g., "John 3:16"
+  noteText         String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  isDeleted        Boolean  @default(false)
+}
+
+model UserProgress {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id])
+  xp               Int      @default(0)
+  level            Int      @default(1)
+  completedQuizzes String[]     // Array of quiz IDs
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
